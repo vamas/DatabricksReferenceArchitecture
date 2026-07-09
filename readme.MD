@@ -63,7 +63,7 @@ databricks bundle validate -t dev
 databricks bundle deploy -t dev
 
 # Run metadata setup (first time only)
-databricks bundle run setup_metadata_job -t dev
+databricks bundle run setup_environment_job -t dev
 
 # Execute application
 databricks bundle run execute_application_job -t dev \
