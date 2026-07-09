@@ -1,0 +1,3 @@
+ENVIRONMENT: prod
+ENVIRONMENT_NAME: Production
+UC_CATALOG_NAME: wfc_prod_bronze

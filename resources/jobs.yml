@@ -1,0 +1,135 @@
+# Databricks Job Definitions
+# These jobs are deployed via Asset Bundles
+
+resources:
+  jobs:
+    # ========================================================================
+    # Main Application Orchestration Job
+    # ========================================================================
+    execute_application_job:
+      name: "[${bundle.target}] Execute Application - ${var.environment_name}"
+      
+      # Job configuration
+      max_concurrent_runs: 1
+      timeout_seconds: 0  # No timeout (controlled by notebook logic)
+      
+      # Email notifications on failure
+      email_notifications:
+        on_failure:
+          - data-engineering-team@wayfindercorp.com
+      
+      # Webhook notifications (optional - configure as needed)
+      # webhook_notifications:
+      #   on_failure:
+      #     - id: "slack-webhook"
+      
+      # Tags for tracking and cost allocation
+      tags:
+        environment: ${var.environment}
+        project: wayfinder_data_platform
+        managed_by: databricks_asset_bundle
+      
+      # Job parameters (can be overridden at runtime)
+      parameters:
+        - name: application_name
+          default: ""
+        - name: correlation_id
+          default: ""
+      
+  # Task definitions - using serverless compute
+  tasks:
+    - task_key: execute_application
+      
+      notebook_task:
+        notebook_path: ./notebooks/orchestration/NB_BI_ExecuteApplication.py
+        source: WORKSPACE
+        base_parameters:
+          application_name: "{{job.parameters.application_name}}"
+          correlation_id: "{{job.parameters.correlation_id}}"
+      
+      timeout_seconds: 0
+      
+      # Retry configuration
+      max_retries: 0  # No automatic retries (orchestration handles its own retry logic)
+      
+      # Environment variables for runtime configuration
+      environment_variables:
+        PROJECT_ENV: ${var.environment}
+        UC_CATALOG_NAME: ${var.uc_catalog_name}
+        ENVIRONMENT_NAME: ${var.environment_name}
+        SPARK_QUICK_START_LIB_PATH: ${var.spark_quick_start_lib_path}
+        SPARK_QUICK_START_LIB_NAME: ${var.spark_quick_start_lib_name}
+        SPARK_QUICK_START_LIB_CATALOG: ${var.spark_quick_start_lib_catalog}
+    # ========================================================================
+    load_entity_adhoc_job:
+      name: "[${bundle.target}] Load Entity - Ad Hoc"
+      
+      max_concurrent_runs: 3
+      timeout_seconds: 0
+      
+      email_notifications:
+        on_failure:
+          - data-engineering-team@wayfindercorp.com
+      
+      tags:
+        environment: ${var.environment}
+        project: wayfinder_data_platform
+        managed_by: databricks_asset_bundle
+        purpose: adhoc_testing
+      
+      parameters:
+        - name: load_context
+          default: "{}"
+      
+  # Task definitions - using serverless compute
+  tasks:
+    - task_key: load_entity
+      
+      notebook_task:
+        notebook_path: ./notebooks/orchestration/NB_BI_LoadEntity.py
+        source: WORKSPACE
+        base_parameters:
+          load_context: "{{job.parameters.load_context}}"
+      
+      # Environment variables for runtime configuration
+      environment_variables:
+        PROJECT_ENV: ${var.environment}
+        UC_CATALOG_NAME: ${var.uc_catalog_name}
+        SPARK_QUICK_START_LIB_PATH: ${var.spark_quick_start_lib_path}
+        SPARK_QUICK_START_LIB_NAME: ${var.spark_quick_start_lib_name}
+        SPARK_QUICK_START_LIB_CATALOG: ${var.spark_quick_start_lib_catalog}
+    # ========================================================================
+    # Metadata Setup Job (for initial deployment or metadata refresh)
+    # ========================================================================
+    setup_metadata_job:
+      name: "[${bundle.target}] Setup BI_Control Metadata"
+      
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      
+      email_notifications:
+        on_success:
+          - data-engineering-team@wayfindercorp.com
+        on_failure:
+          - data-engineering-team@wayfindercorp.com
+      
+      tags:
+        environment: ${var.environment}
+        project: wayfinder_data_platform
+        managed_by: databricks_asset_bundle
+        purpose: metadata_setup
+      
+  # Task definitions - using serverless compute
+  tasks:
+    - task_key: create_metadata_tables
+      
+      notebook_task:
+        notebook_path: ./notebooks/setup/1_create_metadata_tables.py
+        source: WORKSPACE
+      
+      timeout_seconds: 1800
+      
+      # Environment variables for runtime configuration
+      environment_variables:
+        PROJECT_ENV: ${var.environment}
+        UC_CATALOG_NAME: ${var.uc_catalog_name}
