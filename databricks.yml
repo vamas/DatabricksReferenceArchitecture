@@ -2,7 +2,7 @@
 # This file defines the deployment configuration for DEV, QA, and PROD environments
 
 bundle:
-  name: wayfinder_data_platform
+  name: data_platform
 
 # Include resource definitions
 include:
@@ -10,22 +10,18 @@ include:
 
 # Variables accessible across all targets
 variables:
-  # Catalog naming pattern: wfc_{environment}_bronze
-  catalog_suffix:
-    description: Suffix for Unity Catalog naming
-    default: bronze
+  environment:
+    description: Environment name (dev/qa/prod)
+  environment_name:
+    description: Human-readable environment name
+  uc_catalog_name:
+    description: Unity Catalog name
 
 # Workspace configuration
 workspace:
   # Workspace root path for bundle deployment
-  root_path: /Workspace/.bundle/${bundle.name}/${bundle.environment}
-
-# Artifact configuration
-artifacts:
-  default:
-    type: whl
-    build: poetry build
-    path: .
+  # For development mode, this will be overridden to use ~/
+  root_path: /Workspace/.bundle/${bundle.name}/${bundle.target}
 
 # Target-specific configurations
 targets:
@@ -35,44 +31,37 @@ targets:
   dev:
     mode: development
     workspace:
-      host: https://YOUR_DEV_WORKSPACE.azuredatabricks.net
+      host: https://adb-7405618060580903.3.azuredatabricks.net/
+      # Development mode requires user-specific path for isolation
+      root_path: ~/.bundle/${bundle.name}/${bundle.target}
     
     variables:
       environment: dev
       environment_name: Development
-      uc_catalog_name: wfc_dev_bronze
-      spark_quick_start_lib_path: control/libs
-      spark_quick_start_lib_name: fabric_quick_start-0.3.6-py3-none-any.whl
-      spark_quick_start_lib_catalog: wfc_dev_bronze
+      uc_catalog_name: dev_dataengineering
 
-  # ============================================================================
-  # QA Environment
-  # ============================================================================
-  qa:
-    mode: production
-    workspace:
-      host: https://YOUR_QA_WORKSPACE.azuredatabricks.net
+  # # ============================================================================
+  # # QA Environment
+  # # ============================================================================
+  # qa:
+  #   mode: production
+  #   workspace:
+  #     host: https://YOUR_QA_WORKSPACE.azuredatabricks.net
     
-    variables:
-      environment: qa
-      environment_name: QA
-      uc_catalog_name: wfc_qa_bronze
-      spark_quick_start_lib_path: control/libs
-      spark_quick_start_lib_name: fabric_quick_start-0.3.6-py3-none-any.whl
-      spark_quick_start_lib_catalog: wfc_qa_bronze
+  #   variables:
+  #     environment: qa
+  #     environment_name: QA
+  #     uc_catalog_name: wfc_qa_bronze
 
-  # ============================================================================
-  # PROD Environment
-  # ============================================================================
-  prod:
-    mode: production
-    workspace:
-      host: https://YOUR_PROD_WORKSPACE.azuredatabricks.net
+  # # ============================================================================
+  # # PROD Environment
+  # # ============================================================================
+  # prod:
+  #   mode: production
+  #   workspace:
+  #     host: https://YOUR_PROD_WORKSPACE.azuredatabricks.net
     
-    variables:
-      environment: prod
-      environment_name: Production
-      uc_catalog_name: wfc_prod_bronze
-      spark_quick_start_lib_path: control/libs
-      spark_quick_start_lib_name: fabric_quick_start-0.3.6-py3-none-any.whl
-      spark_quick_start_lib_catalog: wfc_prod_bronze
+  #   variables:
+  #     environment: prod
+  #     environment_name: Production
+  #     uc_catalog_name: wfc_prod_bronze
