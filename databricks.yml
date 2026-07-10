@@ -2,7 +2,7 @@
 # This file defines the deployment configuration for DEV, QA, and PROD environments
 
 bundle:
-  name: data_platform
+  name: data_engineering_platform
 
 # Include resource definitions
 include:
@@ -16,6 +16,15 @@ variables:
     description: Human-readable environment name
   uc_catalog_name:
     description: Unity Catalog name
+  uc_catalog_location_dev:
+    description: Unity Catalog storage location for DEV
+    default: "abfss://unity-catalog-storage@dbstorage26wvat43j4i6u.dfs.core.windows.net/7405618060580903"
+  uc_catalog_location_qa:
+    description: Unity Catalog storage location for QA
+    default: "abfss://unity-catalog-storage@dbstorage26wvat43j4i6u.dfs.core.windows.net/7405618060580903"
+  uc_catalog_location_prod:
+    description: Unity Catalog storage location for PROD
+    default: "abfss://unity-catalog-storage@dbstorage26wvat43j4i6u.dfs.core.windows.net/7405618060580903"
 
 # Workspace configuration
 workspace:
@@ -23,12 +32,26 @@ workspace:
   # For development mode, this will be overridden to use ~/
   root_path: /Workspace/.bundle/${bundle.name}/${bundle.target}
 
+# Exclude dirs and artifacts from deployment
+sync:
+  exclude:
+    - .git/**
+    - .github/**
+    - docs/**
+    # - tests/**
+    # - tmp/**
+    # - "*.pyc"
+    # - "**/__pycache__/**"
+    # - toolbox/**
+
+
 # Target-specific configurations
 targets:
+
   # ============================================================================
-  # DEV Environment
+  # Personal DEV Environment
   # ============================================================================
-  dev:
+  pdev:
     mode: development
     workspace:
       host: https://adb-7405618060580903.3.azuredatabricks.net/
@@ -36,32 +59,48 @@ targets:
       root_path: ~/.bundle/${bundle.name}/${bundle.target}
     
     variables:
+      environment: pdev
+      environment_name: Personal Shared Development
+      uc_catalog_name: pdev_dataengineering
+
+  # ============================================================================
+  # Standard DEV Environment
+  # ============================================================================
+  dev:
+    mode: production
+    workspace:
+      host: https://adb-7405618060580903.3.azuredatabricks.net/
+      root_path: /Workspace/.bundle/${bundle.name}/${bundle.target}
+
+    variables:
       environment: dev
-      environment_name: Development
+      environment_name: Shared Development
       uc_catalog_name: dev_dataengineering
 
-  # # ============================================================================
-  # # QA Environment
-  # # ============================================================================
-  # qa:
-  #   mode: production
-  #   workspace:
-  #     host: https://YOUR_QA_WORKSPACE.azuredatabricks.net
-    
-  #   variables:
-  #     environment: qa
-  #     environment_name: QA
-  #     uc_catalog_name: wfc_qa_bronze
+  # ============================================================================
+  # QA Environment
+  # ============================================================================
+  qa:
+    mode: production
+    workspace:
+      host: https://adb-7405618060580903.3.azuredatabricks.net/
+      root_path: /Workspace/.bundle/${bundle.name}/${bundle.target}
 
-  # # ============================================================================
-  # # PROD Environment
-  # # ============================================================================
-  # prod:
-  #   mode: production
-  #   workspace:
-  #     host: https://YOUR_PROD_WORKSPACE.azuredatabricks.net
+    variables:
+      environment: qa
+      environment_name: UAT
+      uc_catalog_name: qa_dataengineering
+
+  # ============================================================================
+  # PROD Environment
+  # ============================================================================
+  prod:
+    mode: production
+    workspace:
+      host: https://adb-7405618060580903.3.azuredatabricks.net/
+      root_path: /Workspace/.bundle/${bundle.name}/${bundle.target}
     
-  #   variables:
-  #     environment: prod
-  #     environment_name: Production
-  #     uc_catalog_name: wfc_prod_bronze
+    variables:
+      environment: prod
+      environment_name: Production
+      uc_catalog_name: prod_dataengineering
