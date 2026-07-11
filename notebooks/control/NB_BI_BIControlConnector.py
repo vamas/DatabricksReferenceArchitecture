@@ -22,60 +22,15 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install pyyaml
+# ============================================================================
+# INPUT PARAMETERS
+# ============================================================================
+dbutils.widgets.text("catalog", "", "Unity Catalog name")
 
-# COMMAND ----------
+CATALOG = dbutils.widgets.get("catalog")
 
-import sys
-import os
-from pathlib import Path
-
-current_path = Path.cwd()
-
-repo_root = None
-for candidate in [
-    current_path,
-    current_path.parent,
-    current_path.parent.parent,
-    current_path.parent.parent.parent,
-]:
-    if (candidate / "src" / "data_platform").exists():
-        repo_root = candidate
-        break
-
-if repo_root is None:
-    raise FileNotFoundError(
-        f"Could not find repo root containing src/data_platform. Current path: {current_path}"
-    )
-
-src_path = repo_root / "src"
-
-if str(src_path) not in sys.path:
-    sys.path.insert(0, str(src_path))
-
-print(f"✓ Found repo root: {repo_root}")
-
-from data_platform.runtime_config import load_runtime_config
-
-cfg = load_runtime_config()
-
-core_lib_path = f"/Volumes/{cfg.spark_quic_start_lib_catalog}/{cfg.spark_quick_start_lib_path}/{cfg.spark_quick_start_lib_name}"
-os.environ["CORE_LIB_PATH"] = core_lib_path
-
-print(f"Environment: {cfg.environment}")
-print(f"UC Catalog: {cfg.uc_catalog_name}")
-print(f"Library: {cfg.spark_quick_start_lib_name}")
-print(f"Core Library Path: {core_lib_path}")
-
-
-# COMMAND ----------
-
-CATALOG = cfg.uc_catalog_name
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ## Library
+def set_catalog(catalog):
+    CATALOG = catalog if catalog != None else CATALOG
 
 # COMMAND ----------
 
@@ -601,7 +556,7 @@ _SPARK_TYPE_RULES: list[tuple[str, str]] = [
     ("FLOAT",    "float"),  ("REAL",     "double"),
     ("DATETIME2","timestamp"),("SMALLDATETIME","timestamp"),
     ("DATETIME", "timestamp"),("DATE",   "date"),
-    ("VARBINARY","binary"), ("BINARY",   "binary"),
+    ("VARBINARY","binary"), ("BINARY",   "binary"), ("DOUBLE", "double")
 ]
 
 _DECIMAL_PREC_RE = re.compile(
@@ -1009,6 +964,7 @@ class MetadataConnector:
         application_name: str,
         correlation_id: str,
         job_name: str,
+        catalog_name: str = None
     ) -> list[dict]:
         """
         Return all execution groups for an Application with per-entity payloads.
@@ -1019,6 +975,9 @@ class MetadataConnector:
             [{"group": N, "max_parallel_entities": N, "fail_group_on_error": bool,
               "entities": [{"entity_name": str, "payload": str}]}]
         """
+        # Override catalog if provided; otherwise use the one from the constructor.
+        set_catalog(catalog_name)
+
         self._ensure_loaded()
 
         app_node = next(

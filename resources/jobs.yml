@@ -1,0 +1,170 @@
+# Databricks Job Definitions
+# These jobs are deployed via Asset Bundles
+
+resources:
+  jobs:
+
+    # ========================================================================
+    # Main Application Orchestration Job
+    # ========================================================================
+    execute_application_job:
+      name: "[${bundle.target}] Execute Application - ${var.environment_name}"
+      
+      # Job configuration
+      max_concurrent_runs: 1
+      timeout_seconds: 0  # No timeout (controlled by notebook logic)
+      
+      # Email notifications on failure
+      email_notifications:
+        on_failure:
+          - data-engineering-team@wayfindercorp.com
+      
+      # Webhook notifications (optional - configure as needed)
+      # webhook_notifications:
+      #   on_failure:
+      #     - id: "slack-webhook"
+      
+      # Tags for tracking and cost allocation
+      tags:
+        environment: ${var.environment}
+        project: data_platform
+        managed_by: databricks_asset_bundle
+      
+      # Job parameters (can be overridden at runtime)
+      parameters:
+        - name: correlation_id
+          default: "InitialRun-${bundle.target}-${var.environment}"
+      
+      # Serverless environment — installs the shared platform library from UC Volume
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"
+            dependencies:
+              - /Volumes/${var.uc_catalog_name}/control/libs/fabric_quick_start-0.3.6-py3-none-any.whl
+
+      # Task definitions - using serverless compute
+      tasks:
+        - task_key: execute_application
+          environment_key: default
+          
+          notebook_task:
+            notebook_path: ../notebooks/orchestration/NB_BI_ExecuteApplication.ipynb
+            source: WORKSPACE
+            base_parameters:
+              application_name: "Bronze"
+              correlation_id: "{{job.parameters.correlation_id}}"
+              catalog: ${var.uc_catalog_name}
+          
+          timeout_seconds: 0
+          
+          # Retry configuration
+          max_retries: 0  # No automatic retries (orchestration handles its own retry logic)
+          
+          # # Library dependencies
+          # libraries:
+          #   - whl: ../libs/${var.spark_quick_start_lib_name}
+
+    # # ========================================================================
+    # # Ad-Hoc Entity Load Job (for manual testing/recovery)
+    # # ========================================================================
+    # load_entity_adhoc_job:
+    #   name: "[${bundle.target}] Load Entity - Ad Hoc"
+      
+    #   max_concurrent_runs: 3
+    #   timeout_seconds: 0
+      
+    #   email_notifications:
+    #     on_failure:
+    #       - data-engineering-team@wayfindercorp.com
+      
+    #   tags:
+    #     environment: ${var.environment}
+    #     project: data_platform
+    #     managed_by: databricks_asset_bundle
+    #     purpose: adhoc_testing
+      
+    #   parameters:
+    #     - name: load_context
+    #       default: "{}"
+      
+    #   # Task definitions - using serverless compute
+    #   tasks:
+    #     - task_key: load_entity
+          
+    #       notebook_task:
+    #         notebook_path: ./notebooks/orchestration/NB_BI_LoadEntity.py
+    #         source: WORKSPACE
+    #         base_parameters:
+    #           load_context: "{{job.parameters.load_context}}"
+          
+    #       # libraries:
+    #       #   - whl: ../libs/${var.spark_quick_start_lib_name}
+
+    # ========================================================================
+    # Metadata Setup Job (for initial deployment or metadata refresh)
+    # ========================================================================
+    setup_environment_job:
+      name: "[${bundle.target}] Setup Unity Catalog and Metadata"
+      
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      
+      email_notifications:
+        on_success:
+          - data-engineering-team@wayfindercorp.com
+        on_failure:
+          - data-engineering-team@wayfindercorp.com
+      
+      tags:
+        environment: ${var.environment}
+        project: data_platform
+        managed_by: databricks_asset_bundle
+        purpose: initial_setup
+      
+      # Task definitions - using serverless compute
+      tasks:
+        - task_key: create_unity_catalog
+          
+          notebook_task:
+            notebook_path: ../notebooks/setup/0_create_unity_catalog.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: ${var.uc_catalog_name}
+              location: ${var.uc_catalog_location_${var.environment}}
+          
+          timeout_seconds: 900
+        
+        - task_key: create_metadata_tables
+          depends_on:
+            - task_key: create_unity_catalog
+          
+          notebook_task:
+            notebook_path: ../notebooks/setup/1_create_metadata_tables.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: ${var.uc_catalog_name}
+              schema: control
+          
+          timeout_seconds: 1800
+
+        - task_key: create_applications
+          depends_on:
+            - task_key: create_metadata_tables
+          
+          notebook_task:
+            notebook_path: ../notebooks/setup/2_setup_applications.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: ${var.uc_catalog_name}
+              schema: control
+
+        - task_key: init_bronze_metadata
+          depends_on:
+            - task_key: create_applications
+          
+          notebook_task:
+            notebook_path: ../notebooks/setup/bronze_metadata/1_init_bronze.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: ${var.uc_catalog_name}
