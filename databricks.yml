@@ -38,6 +38,8 @@ sync:
     - .git/**
     - .github/**
     - docs/**
+    - temp.json
+    - pytest.ini
     # - tests/**
     # - tmp/**
     # - "*.pyc"
@@ -48,20 +50,20 @@ sync:
 # Target-specific configurations
 targets:
 
-  # ============================================================================
-  # Personal DEV Environment
-  # ============================================================================
-  pdev:
-    mode: development
-    workspace:
-      host: https://adb-7405618060580903.3.azuredatabricks.net/
-      # Development mode requires user-specific path for isolation
-      root_path: ~/.bundle/${bundle.name}/${bundle.target}
+  # # ============================================================================
+  # # Personal DEV Environment
+  # # ============================================================================
+  # pdev:
+  #   mode: development
+  #   workspace:
+  #     host: https://adb-7405618060580903.3.azuredatabricks.net/
+  #     # Development mode requires user-specific path for isolation
+  #     root_path: ~/.bundle/${bundle.name}/${bundle.target}
     
-    variables:
-      environment: pdev
-      environment_name: Personal Shared Development
-      uc_catalog_name: pdev_dataengineering
+  #   variables:
+  #     environment: dev
+  #     environment_name: Personal Shared Development
+  #     uc_catalog_name: dev_dataengineering
 
   # ============================================================================
   # Standard DEV Environment
@@ -73,9 +75,9 @@ targets:
       root_path: /Workspace/.bundle/${bundle.name}/${bundle.target}
 
     variables:
-      environment: dev
+      environment: ${bundle.target}
       environment_name: Shared Development
-      uc_catalog_name: dev_dataengineering
+      uc_catalog_name: qa_dataengineering
 
   # ============================================================================
   # QA Environment
@@ -87,7 +89,7 @@ targets:
       root_path: /Workspace/.bundle/${bundle.name}/${bundle.target}
 
     variables:
-      environment: qa
+      environment: ${bundle.target}
       environment_name: UAT
       uc_catalog_name: qa_dataengineering
 
@@ -101,6 +103,6 @@ targets:
       root_path: /Workspace/.bundle/${bundle.name}/${bundle.target}
     
     variables:
-      environment: prod
+      environment: ${bundle.target}
       environment_name: Production
       uc_catalog_name: prod_dataengineering
