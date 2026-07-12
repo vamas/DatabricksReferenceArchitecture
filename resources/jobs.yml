@@ -168,3 +168,13 @@ resources:
             source: WORKSPACE
             base_parameters:
               catalog: ${var.uc_catalog_name}
+
+        - task_key: init_silver_metadata
+          depends_on:
+            - task_key: init_bronze_metadata
+          
+          notebook_task:
+            notebook_path: ../notebooks/setup/silver_metadata/1_init_silver.ipynb
+            source: WORKSPACE
+            base_parameters:
+              catalog: ${var.uc_catalog_name}              
