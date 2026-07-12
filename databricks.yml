@@ -77,7 +77,7 @@ targets:
     variables:
       environment: ${bundle.target}
       environment_name: Shared Development
-      uc_catalog_name: qa_dataengineering
+      uc_catalog_name: wfc_dev
 
   # ============================================================================
   # QA Environment
@@ -91,7 +91,7 @@ targets:
     variables:
       environment: ${bundle.target}
       environment_name: UAT
-      uc_catalog_name: qa_dataengineering
+      uc_catalog_name: wfc_dev
 
   # ============================================================================
   # PROD Environment
@@ -105,4 +105,4 @@ targets:
     variables:
       environment: ${bundle.target}
       environment_name: Production
-      uc_catalog_name: prod_dataengineering
+      uc_catalog_name: wfc_prod

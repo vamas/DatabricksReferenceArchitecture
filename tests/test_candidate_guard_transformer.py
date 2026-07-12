@@ -45,6 +45,7 @@ def _make_ctx(scd_ctx: SCDContext) -> LoadContext:
         global_ctx=GlobalContext({
             "entity_name": "Customer", "source_system": "SYS",
             "target_table_path": "/tmp/t", "staging_table_path": "/tmp/s",
+            "catalog": "test_catalog",
         }),
         staging_ctx=StagingContext({}),
         scd_ctx=scd_ctx,

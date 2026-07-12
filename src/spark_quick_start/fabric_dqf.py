@@ -1720,64 +1720,36 @@ def apply_array_sorts(df: DataFrame, array_sorts: List[Dict[str, Any]]) -> DataF
 
 
 def _sort_struct_array(df: DataFrame, column_name: str, sort_fields: List[Dict[str, str]], nulls_position: str) -> DataFrame:
+    """Sort an array of structs using array_sort with a SQL lambda comparator.
+
+    Works on both local Spark and Spark Connect (Databricks Serverless). The previous
+    explode → orderBy → groupBy/collect_list approach was unreliable in distributed
+    environments because groupBy().agg(collect_list()) does not preserve the order
+    established by a preceding orderBy().
     """
-    Sort an array of structs by specified fields using a simple, reliable approach.
-    
-    This function transforms the array into individual rows, sorts using standard DataFrame operations,
-    then collects back into arrays. This approach is much more reliable than complex SQL expressions.
-    """
-    from pyspark.sql.functions import explode, collect_list, row_number, desc, asc, col as spark_col
-    from pyspark.sql import Window
-    
-    # Generate a unique identifier for grouping (to maintain original array grouping)
-    temp_id_col = f"__temp_id_{column_name.replace('.', '_')}"
-    temp_pos_col = f"__temp_pos_{column_name.replace('.', '_')}"
-    temp_exploded_col = f"__temp_exploded_{column_name.replace('.', '_')}"
-    
+    from pyspark.sql.functions import expr
+
     col_ref = safe_column_name(column_name)
-    
-    # Step 1: Add row numbers to preserve original grouping
-    window_spec = Window.orderBy(*[safe_col(c) for c in df.columns if c != column_name])
-    df_with_id = df.withColumn(temp_id_col, row_number().over(window_spec))
-    
-    # Step 2: Explode the array with position to preserve order within arrays if needed
-    df_exploded = df_with_id.select(
-        "*",
-        F.posexplode(col(col_ref)).alias(temp_pos_col, temp_exploded_col)
-    ).drop(col_ref)
-    
-    # Step 3: Build sort expressions from the sort fields
-    sort_expressions = []
+    null_last = nulls_position != "first"
+    null_left_val = 1 if null_last else -1
+    null_right_val = -1 if null_last else 1
+
+    when_clauses: List[str] = []
     for field_spec in sort_fields:
         field_name = field_spec["field"]
         direction = field_spec.get("direction", "asc").lower()
-        
-        # Access struct field using dot notation
-        field_col = col(f"{temp_exploded_col}.{field_name}")
-        
-        if direction == "desc":
-            sort_expressions.append(desc(field_col))
-        else:
-            sort_expressions.append(asc(field_col))
-    
-    # Add grouping column as final sort to maintain deterministic order
-    sort_expressions.append(asc(temp_id_col))
-    sort_expressions.append(asc(temp_pos_col))  # Original position as tiebreaker
-    
-    # Step 4: Sort the exploded DataFrame
-    df_sorted = df_exploded.orderBy(*sort_expressions)
-    
-    # Step 5: Collect back into arrays, grouped by original row
-    group_by_cols = [safe_col(c) for c in df.columns if c != column_name] + [col(temp_id_col)]
-    df_collected = df_sorted.groupBy(*group_by_cols).agg(
-        collect_list(temp_exploded_col).alias(column_name)
-    )
-    
-    # Step 6: Clean up temporary columns and restore original column order
-    original_columns = df.columns
-    result_df = df_collected.select(*[safe_col(c) for c in original_columns])
-    
-    return result_df
+        less_val, greater_val = (-1, 1) if direction == "asc" else (1, -1)
+        when_clauses.extend([
+            f"WHEN left.`{field_name}` IS NULL AND right.`{field_name}` IS NULL THEN 0",
+            f"WHEN left.`{field_name}` IS NULL THEN {null_left_val}",
+            f"WHEN right.`{field_name}` IS NULL THEN {null_right_val}",
+            f"WHEN left.`{field_name}` < right.`{field_name}` THEN {less_val}",
+            f"WHEN left.`{field_name}` > right.`{field_name}` THEN {greater_val}",
+        ])
+
+    case_body = " ".join(when_clauses)
+    sql_expr = f"array_sort({col_ref}, (left, right) -> CASE {case_body} ELSE 0 END)"
+    return df.withColumn(column_name, expr(sql_expr))
 
 
 def _sort_json_string_array(df: DataFrame, column_name: str, sort_fields: List[Dict[str, str]], nulls_position: str) -> DataFrame:

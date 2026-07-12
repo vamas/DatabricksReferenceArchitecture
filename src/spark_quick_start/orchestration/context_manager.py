@@ -107,6 +107,7 @@ class LoadContextManager:
         stage = self.staging_ctx.stages[stage_index]
         return {
             "global_context": {
+                "catalog": self.global_ctx.catalog,
                 "source_system": self.global_ctx.source_system,
                 "staging_table_path": f"{self.global_ctx.staging_table_path}__{staging_nb_name}",
                 **self.global_ctx.custom_params,

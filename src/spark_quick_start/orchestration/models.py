@@ -33,6 +33,7 @@ __all__ = [
     "ErrorDetails",
     "ExecutionMetrics",
     "ExecutionResult",
+    "ExecutionResultEncoder",
     "GlobalContext",
     "StagingContext",
     "SCDContext",
@@ -124,6 +125,9 @@ class ExecutionResult:
     correlation_id: str = ""
     early_exit: bool = False
     early_exit_reason: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)
@@ -217,6 +221,21 @@ class ExecutionResult:
         )
 
 
+class ExecutionResultEncoder(json.JSONEncoder):
+    """JSON encoder that handles ExecutionResult objects.
+
+    Use when serializing structures that may contain ExecutionResult instances::
+
+        json.dumps(result, cls=ExecutionResultEncoder)
+        json.dumps({"result": result, "meta": {...}}, cls=ExecutionResultEncoder)
+    """
+
+    def default(self, obj: Any) -> Any:
+        if isinstance(obj, ExecutionResult):
+            return asdict(obj)
+        return super().default(obj)
+
+
 # ============================================================================
 # CONTEXT CLASSES
 # ============================================================================
@@ -229,6 +248,7 @@ class GlobalContext:
     """
 
     _RESERVED: frozenset = frozenset({
+        "catalog",
         "entity_name", "source_system", "target_table_path", "staging_table_path",
         "staging_table_schema",
         "load_timestamp", "notebook_timeout_seconds",
@@ -240,6 +260,7 @@ class GlobalContext:
                 "GlobalContext: 'parallel_execution_enabled' has moved to runtime_context. "
                 "Update your load_context JSON to place this field under 'runtime_context'."
             )
+        self.catalog: str = data.get("catalog", "")
         self.entity_name: str = data.get("entity_name", "")
         self.source_system: Optional[str] = data.get("source_system")
         self.target_table_path: Optional[str] = data.get("target_table_path")
@@ -257,6 +278,7 @@ class GlobalContext:
 
     def validate(self) -> None:
         required = {
+            "catalog": self.catalog,
             "entity_name": self.entity_name,
             "source_system": self.source_system,
             "target_table_path": self.target_table_path,
